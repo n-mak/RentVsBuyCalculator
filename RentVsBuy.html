@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rent vs Buy Calculator</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;margin:18px;color:#111}
+    .tabs{display:flex;gap:8px;margin-bottom:12px}
+    .tabs button{padding:8px 12px;border:1px solid #ccc;background:#f8f8f8;cursor:pointer}
+    .tabs button.active{background:#007bff;color:white;border-color:#007bff}
+    .panel{border:1px solid #ddd;padding:16px;border-radius:6px}
+    .row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+    .field{flex:1 1 240px;min-width:220px}
+    label{display:block;font-size:13px;margin-bottom:6px}
+    input[type="number"], input[type="text"], select{width:30%;padding:8px;border:1px solid #ccc;border-radius:4px}
+    .small{font-size:12px;color:#555}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    table{width:100%;border-collapse:collapse;margin-top:12px}
+    th,td{border:1px solid #e6e6e6;padding:6px;text-align:right}
+    th{text-align:left;background:#fafafa}
+    .info{display:inline-block;margin-left:6px;color:#007bff;cursor:help}
+    .controls{display:flex;gap:8px;align-items:center}
+    .footer{margin-top:14px}
+    .chart-wrap{height:420px}
+    .datalist-suggest{font-size:13px;color:#666}
+  </style>
+</head>
+
+<body>
+  <h2>Rent vs Buy Calculator</h2>
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" data-tab="general">General Assumptions</button>
+    <button class="tab-btn" data-tab="rental">Rental Details</button>
+    <button class="tab-btn" data-tab="ownership">Ownership Details</button>
+    <button class="tab-btn" data-tab="results">Results</button>
+  </div>
+
+  <div id="general" class="panel tab-panel active">
+    <div class="row">
+      <div class="field">
+        <label>City</label>
+        <input list="cities" id="city" value="Toronto, Ontario, Canada">
+        <datalist id="cities">
+          <option>Toronto, Ontario, Canada</option>
+          <option>Vancouver, British Columbia, Canada</option>
+          <option>Montreal, Quebec, Canada</option>
+          <option>Calgary, Alberta, Canada</option>
+          <option>Ottawa, Ontario, Canada</option>
+          <option>Edmonton, Alberta, Canada</option>
+          <option>Winnipeg, Manitoba, Canada</option>
+          <option>Halifax, Nova Scotia, Canada</option>
+          <option>Victoria, British Columbia, Canada</option>
+          <option>Mississauga, Ontario, Canada</option>
+        </datalist>
+        <div class="datalist-suggest small">Start typing to see suggestions</div>
+      </div>
+      <div class="field">
+        <label>Property Purchase Price ($)</label>
+        <input type="number" id="purchasePrice" value="1000000" min="0">
+      </div>
+      <div class="field">
+        <label>Equivalent Property Monthly Rent ($)</label>
+        <input type="number" id="monthlyRent" value="3300" min="0" step="50">
+      </div>
+      <div class="field">
+        <label>Estimated yearly interest on cash (%)<span class="info" title="Historically, the S&P500 has averaged 10.63% growth since 1979.">ⓘ</span></label>
+        <div class="controls">
+          <input type="range" id="cashInterest" min="0" max="30" value="10" step="0.1">
+          <div class="small" id="cashInterestVal">10%</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Estimated yearly inflation rate (%)<span class="info" title="Historically, Canadian yearly inflation averaged 3.3% since 1979.">ⓘ</span></label>
+        <div class="controls">
+          <input type="range" id="inflation" min="0" max="30" value="3.3" step="0.1" >
+          <div class="small" id="inflationVal">3.3%</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>First Time Home Buyer</label>
+        <div><input type="checkbox" id="firstTime"> <span class="small">Check if applicable</span></div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <button id="applyGeneral">Apply</button>
+    </div>
+  </div>
+
+  <div id="rental" class="panel tab-panel" style="display:none">
+    <div class="row">
+      <div class="field">
+        <label>Yearly Hydro ($)<span class="info" title="Increases yearly based on inflation rate.">ⓘ</span></label>
+        <input type="number" id="yearlyHydro" value="1200" step="10">
+      </div>
+      <div class="field">
+        <label>Yearly Heat ($)<span class="info" title="Increases yearly based on inflation rate.">ⓘ</span></label>
+        <input type="number" id="yearlyHeat" value="2200" step="10">
+      </div>
+      <div class="field">
+        <label>Yearly Water ($)<span class="info" title="Increases yearly based on inflation rate.">ⓘ</span></label>
+        <input type="number" id="yearlyWater" value="470" step="10">
+      </div>
+      <div class="field">
+        <label>Yearly Waste ($)<span class="info" title="Increases yearly based on inflation rate.">ⓘ</span></label>
+        <input type="number" id="yearlyWaste" value="400" step="1">
+      </div>
+      <div class="field">
+        <label>Yearly Renter Insurance ($)<span class="info" title="Increases yearly based on inflation rate.">ⓘ</span></label>
+        <input type="number" id="yearlyRenterInsurance" value="288" step="1">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Estimated yearly rent increase</label>
+        <div class="controls"><input type="range" id="rentIncrease" min="0" max="10" value="3.2" step="0.1"><div class="small" id="rentIncreaseVal">3.2%</div></div>
+      </div>
+    </div>
+    <div class="footer"><button id="applyRental">Apply</button></div>
+
+    <div id="rentalTableWrap"></div>
+  </div>
+
+  <div id="ownership" class="panel tab-panel" style="display:none">
+    <div class="row">
+      <div class="field">
+        <label>Downpayment ($)</label>
+        <input type="number" id="downpayment"  value="200000" min="0">
+      </div>
+      <div class="field">
+        <label>Land Transfer Tax (%)</label>
+        <input type="number" id="landTransferTaxPct" value="4" step="0.1" min="0">
+      </div>
+      <div class="field">
+        <label>Other Closing Costs ($)<span class="info" title="Lawyer fees, Inspection Fees, Title Insurance, etc...">ⓘ</span></label>
+        <input type="number" id="otherClosingCosts" value="2000" step="10">
+      </div>
+      <div class="field">
+        <label>Mortgage duration (years)</label>
+        <input type="number" id="mortgageDuration" value="30" min="1">
+      </div>
+      <div class="field">
+        <label>Mortgage rate</label>
+        <div class="controls"><input type="range" id="mortgageRate" min="0" max="20" step="0.01" value="4"><div class="small" id="mortgageRateVal">4%</div></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Monthly Mortgage Payment</label>
+        <div class="small" id="monthlyMortgageDisplay">-</div>
+      </div>
+    </div>
+
+    <div class="row">      
+      <div class="field">
+        <label>Yearly Owner Insurance ($)<span class="info" title="Increases yearly based on appreciation rate.">ⓘ</span></label>
+        <input type="number" id="yearlyOwnerInsurance" value="1300" step="1">
+      </div>
+      <div class="field">
+        <label>Yearly Property Tax ($)<span class="info" title="Increases yearly based on appreciation.">ⓘ</span></label>
+        <input type="number" id="yearlyPropertyTax" value="7500" step="1">
+      </div>
+      <div class="field">
+        <label>Estimated yearly property maintenance</label>
+        <div class="controls"><input type="range" id="yearlyMaintenance" min="0" max="10" value="1" step="0.1"><div class="small" id="yearlyMaintenanceVal">1.0%</div></div>
+      </div>
+      <div class="field">
+        <label>Estimated yearly property appreciation</label>
+        <div class="controls"><input type="range" id="appreciation" min="-10" max="20" value="7.5" step="0.1"><div class="small" id="appreciationVal">7.5%</div></div>
+      </div>
+    </div>
+    <div class="footer"><button id="applyOwnership">Apply</button></div>
+
+    <div id="ownershipTableWrap"></div>
+  </div>
+
+  <div id="results" class="panel tab-panel" style="display:none">
+    <div class="chart-wrap"><canvas id="networthChart"></canvas></div>
+    <div id="resultsTableWrap"></div>
+  </div>
+
+<script>
+// Tab handling
+const tabs = document.querySelectorAll('.tab-btn');
+const panels = document.querySelectorAll('.tab-panel');
+tabs.forEach(btn=>btn.addEventListener('click', ()=>{
+  tabs.forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  panels.forEach(p=>p.style.display='none');
+  document.getElementById(btn.dataset.tab).style.display='block';
+}));
+
+// Elements
+const purchasePriceEl = document.getElementById('purchasePrice');
+const monthlyRentEl = document.getElementById('monthlyRent');
+const cashInterestEl = document.getElementById('cashInterest');
+const cashInterestVal = document.getElementById('cashInterestVal');
+const inflationEl = document.getElementById('inflation');
+const inflationValEl = document.getElementById('inflationVal');
+const firstTimeEl = document.getElementById('firstTime');
+
+const yearlyHydroEl = document.getElementById('yearlyHydro');
+const yearlyHeatEl = document.getElementById('yearlyHeat');
+const yearlyWaterEl = document.getElementById('yearlyWater');
+const yearlyWasteEl = document.getElementById('yearlyWaste');
+const yearlyRenterInsuranceEl = document.getElementById('yearlyRenterInsurance');
+const rentIncreaseEl = document.getElementById('rentIncrease');
+const rentIncreaseVal = document.getElementById('rentIncreaseVal');
+
+const downpaymentEl = document.getElementById('downpayment');
+const landTransferPctEl = document.getElementById('landTransferTaxPct');
+const otherClosingEl = document.getElementById('otherClosingCosts');
+const mortgageRateEl = document.getElementById('mortgageRate');
+const mortgageRateVal = document.getElementById('mortgageRateVal');
+const mortgageDurationEl = document.getElementById('mortgageDuration');
+const monthlyMortgageDisplay = document.getElementById('monthlyMortgageDisplay');
+const yearlyMaintenanceEl = document.getElementById('yearlyMaintenance');
+const yearlyMaintenanceVal = document.getElementById('yearlyMaintenanceVal');
+const yearlyOwnerInsuranceEl = document.getElementById('yearlyOwnerInsurance');
+const propertyTaxEl = document.getElementById('yearlyPropertyTax');
+const appreciationEl = document.getElementById('appreciation');
+const appreciationVal = document.getElementById('appreciationVal');
+
+// Formatting helper: round to nearest dollar and add commas
+function fmtMoney(x){ return '$' + Math.round(Number(x || 0)).toLocaleString(); }
+
+// Defaults dependent on purchase price
+function setDefaultsFromPrice(){
+  const price = Number(purchasePriceEl.value) || 0;
+  const defaultDown = Math.round(price*0.20);
+  if(!downpaymentEl.value) downpaymentEl.value = defaultDown;
+  if(!yearlyMaintenanceEl.value) yearlyMaintenanceEl.value = Math.round(price*0.01);
+}
+setDefaultsFromPrice();
+
+purchasePriceEl.addEventListener('input', ()=>{
+  setDefaultsFromPrice();
+  updateMonthlyMortgageDisplay();
+});
+
+cashInterestEl.addEventListener('input', ()=>{cashInterestVal.textContent = cashInterestEl.value + '%';});
+inflationEl.addEventListener('input', ()=>{inflationValEl.textContent = inflationEl.value + '%';});
+rentIncreaseEl.addEventListener('input', ()=>{rentIncreaseVal.textContent = rentIncreaseEl.value + '%';});
+mortgageRateEl.addEventListener('input', ()=>{mortgageRateVal.textContent = mortgageRateEl.value + '%'; updateMonthlyMortgageDisplay();});
+yearlyMaintenanceEl.addEventListener('input', ()=>{yearlyMaintenanceVal.textContent = yearlyMaintenanceEl.value + '%';});
+appreciationEl.addEventListener('input', ()=>{appreciationVal.textContent = appreciationEl.value + '%';});
+
+function updateMonthlyMortgageDisplay(){
+  const price = Number(purchasePriceEl.value) || 0;
+  let down = Number(downpaymentEl.value);
+  if(!down) down = price*0.2;
+  const mortgageAmt = Math.max(0, price - down);
+  const annualRate = Number(mortgageRateEl.value)/100;
+  const months = Number(mortgageDurationEl.value)*12;
+  let monthly = 0;
+  if(annualRate === 0){ monthly = mortgageAmt / months; }
+  else{
+    const r = annualRate/12;
+    monthly = mortgageAmt * (r / (1 - Math.pow(1+r, -months)));
+  }
+  monthlyMortgageDisplay.textContent = isFinite(monthly) ? fmtMoney(monthly) : '-';
+}
+updateMonthlyMortgageDisplay();
+
+// Apply buttons
+document.getElementById('applyGeneral').addEventListener('click', ()=>{ setDefaultsFromPrice(); calculateAndRender(); });
+document.getElementById('applyRental').addEventListener('click', ()=>{ calculateAndRender(); });
+document.getElementById('applyOwnership').addEventListener('click', ()=>{ updateMonthlyMortgageDisplay(); calculateAndRender(); });
+
+// Core simulation
+function calculateAndRender(){
+  const purchasePrice = Number(purchasePriceEl.value) || 0;
+  const monthlyRent = Number(monthlyRentEl.value) || 0;
+  const cashInterest = Number(cashInterestEl.value)/100 || 0;
+  const inflation = Number(inflationEl.value)/100 || 0;
+  const rentIncrease = Number(rentIncreaseEl.value)/100 || 0;
+
+  const yearlyHydro = Number(yearlyHydroEl.value)||0;
+  const yearlyHeat = Number(yearlyHeatEl.value)||0;
+  const yearlyWater = Number(yearlyWaterEl.value)||0;
+  const yearlyWaste = Number(yearlyWasteEl.value)||0;
+
+  const downpayment = Number(downpaymentEl.value) || Math.round(purchasePrice*0.2);
+  const landTransferPct = Number(landTransferPctEl.value)/100 || 0.04;
+  const landTransferAmount = purchasePrice * landTransferPct;
+  const otherClosing = Number(otherClosingEl.value) || 0;
+  const mortgageRate = Number(mortgageRateEl.value)/100 || 0.04;
+  const mortgageDuration = Number(mortgageDurationEl.value) || 30;
+  const monthlyMortgage = (()=>{
+    const principal = Math.max(0, purchasePrice - downpayment);
+    const months = mortgageDuration*12;
+    if(mortgageRate === 0) return principal/months||0;
+    const r = mortgageRate/12;
+    return principal * (r/(1-Math.pow(1+r,-months)));
+  })();
+  const yearlyMaintenanceStart = purchasePrice * 0.01* Number(yearlyMaintenanceEl.value);
+  const propertyTaxStart = Number(propertyTaxEl.value) || 7500;
+  const appreciation = Number(appreciationEl.value)/100 || 0.03;
+
+  monthlyMortgageDisplay.textContent = fmtMoney(monthlyMortgage);
+
+  // Initial net worth (as instructed)
+  const initialNetWorth = downpayment + landTransferAmount + otherClosing;
+
+  const years = mortgageDuration;
+  // Arrays to store results
+  const rentRows = [];
+  const ownRows = [];
+  const neitherRows = [];
+
+  // Starting values
+  let rentCash = 0; // cash saved when renting is cheaper than owning
+  let ownCash = 0;  // cash saved when ownering is cheaper is renting
+  let ownCashAccum = 0; // accumulated cash from owning being cheaper
+  let rentNetWorth = initialNetWorth // initial nest egg for renter and neither
+  let outstandingMortgage = Math.max(0, purchasePrice - downpayment);
+  let homeEquity = downpayment; // initial home equity
+  let futurePropertyValue = purchasePrice;
+  let propertyTax = propertyTaxStart;
+  
+  // Utilities initial
+  let utilities = yearlyHydro + yearlyHeat + yearlyWater + yearlyWaste;
+  let maintenance = yearlyMaintenanceStart;
+  
+  // For neither
+  let neitherCash = initialNetWorth;
+
+  // Year 0 entries
+  rentRows.push({year:0, utilitiesPaid:0, rentPaid:0, leftoverCash:0, rentNetWorthTxt: rentNetWorth});
+  ownRows.push({year:0, utilitiesPaid:0, maintenanceYearlyTxt:0, principalPaid:0, interestPaid:0, ownershipExpensesTxt:0, futurePropertyValue: futurePropertyValue, ownershipNetWorth: homeEquity});
+  neitherRows.push({year:0, neitherNetWorth: neitherCash});
+
+  // Simulation year by year
+  for(let y=1;y<=years;y++){
+    // Increase rent and utilities at start of year
+    const rentYearly = (monthlyRent * Math.pow(1+rentIncrease, y-1)) * 12; // rent increased each year
+    const utilitiesYearly = utilities * Math.pow(1+inflation, y-1);
+    const rentalExpenses = rentYearly + utilitiesYearly;
+
+    // Ownership: property value grows
+    futurePropertyValue = futurePropertyValue * (1 + appreciation);
+
+    // Mortgage: compute annual principal and interest across 12 months
+    let annualPrincipal = 0;
+    let annualInterest = 0;
+    for(let m=0;m<12;m++){
+      if(outstandingMortgage <= 0) break;
+      const monthlyRate = mortgageRate/12;
+      const interestPortion = outstandingMortgage * monthlyRate;
+      const principalPortion = Math.min(monthlyMortgage - interestPortion, outstandingMortgage);
+      annualInterest += interestPortion;
+      annualPrincipal += principalPortion;
+      outstandingMortgage -= principalPortion;
+    }
+
+    homeEquity += annualPrincipal;
+    const fractionalOwnership = (homeEquity / purchasePrice);
+    const presentHomeEquity = fractionalOwnership * futurePropertyValue;
+
+    // Maintenance and tax grow by appreciation each year
+    const maintenanceYearly = maintenance * Math.pow(1+appreciation, y-1);
+    const propertyTaxYearly = propertyTax * Math.pow(1+appreciation, y-1);
+    
+    //const ownershipExpenses = monthlyMortgage*12 + utilitiesYearly + maintenanceYearly + propertyTaxYearly;
+    const ownershipExpenses = monthlyMortgage*12 + utilitiesYearly + maintenanceYearly + propertyTaxYearly;
+
+    // Compare costs: if renting cheaper, add leftover to rent cash; if owning cheaper, add difference to ownCash
+    if(rentalExpenses < ownershipExpenses){
+      rentCash = ownershipExpenses - rentalExpenses;
+      ownCash = 0
+    } else {
+      ownCash = rentalExpenses - ownershipExpenses;
+      rentCash = 0;
+    }
+
+    // Rent net worth grows by cash interest and cash saved vs owning
+    rentNetWorth = rentNetWorth * (1 + cashInterest) + rentCash;
+    
+    ownCashAccum = ownCashAccum * (1 + cashInterest)+ ownCash; // grow ownCash by interest
+    // Ownership net worth is presentHomeEquity + ownCashAccum (ownCash already grown above)
+    const ownershipNetWorth = presentHomeEquity + ownCashAccum;
+
+    // Neither: add the greater of rental or ownership expenses to neither cash, then grow by interest
+    neitherCash = neitherCash * (1 + cashInterest) + Math.max(rentalExpenses, ownershipExpenses);
+
+    // Save rows
+    rentRows.push({ year:y, 
+                    utilitiesPaid: utilitiesYearly, 
+                    rentPaid: rentYearly, 
+                    leftoverCash: rentCash, 
+                    rentNetWorthTxt: rentNetWorth});
+    ownRows.push({  year:y,  
+                    utilitiesPaid: utilitiesYearly, 
+                    maintenanceYearlyTxt: maintenanceYearly, 
+                    principalPaid: annualPrincipal, 
+                    interestPaid: annualInterest, 
+                    propertyTaxYearlyTxt: propertyTaxYearly, 
+                    ownershipExpensesTxt: ownershipExpenses, 
+                    futurePropertyValue: futurePropertyValue, 
+                    ownershipNetWorth: ownershipNetWorth});
+    neitherRows.push({  year:y, 
+                        neitherNetWorth: neitherCash});
+  }
+
+  renderRentalTable(rentRows);
+  renderOwnershipTable(ownRows);
+  renderResultsChartAndTable(rentRows, ownRows, neitherRows, years);
+}
+
+function renderRentalTable(rows){
+  const wrap = document.getElementById('rentalTableWrap');
+  let html = '<h3>Rental Yearly Breakdown</h3>';
+      html += '<table><thead><tr>';
+      html += '<th>Year</th>';
+      html += '<th>Utilities Paid</th>';
+      html += '<th>Rent Paid</th>';
+      html += '<th>Cash Saved vs Owning</th>';
+      html += '<th>Renter Net Worth</th>';
+      html += '</tr></thead><tbody>';
+
+  rows.forEach(r=>{
+    html += `
+    <tr>
+      <td style="text-align:left">${r.year}</td>
+      <td style="text-align:left">${fmtMoney(r.utilitiesPaid)}</td>
+      <td style="text-align:left">${fmtMoney(r.rentPaid)}</td>
+      <td style="text-align:left">${fmtMoney(r.leftoverCash)}</td>
+      <td style="text-align:left">${fmtMoney(r.rentNetWorthTxt)}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function renderOwnershipTable(rows){
+  const wrap = document.getElementById('ownershipTableWrap');
+  let html = '<h3>Ownership Yearly Breakdown</h3>';
+  html += '<table><thead><tr><th>Year</th><th>Utilities Paid</th><th>Maintenance Paid</th><th>Principal Paid</th><th>Interest Paid</th><th>Property Tax Paid</th><th>Total Paid</th><th>Future Property Value</th><th>Owner Net Worth</th></tr></thead><tbody>';
+  rows.forEach(r=>{
+    html += `
+    <tr>
+      <td style="text-align:left">${r.year}</td>
+      <td style="text-align:left">${fmtMoney(r.utilitiesPaid)}</td>
+      <td style="text-align:left">${fmtMoney(r.maintenanceYearlyTxt)}</td>
+      <td style="text-align:left">${fmtMoney(r.principalPaid)}</td>
+      <td style="text-align:left">${fmtMoney(r.interestPaid)}</td>
+      <td style="text-align:left">${fmtMoney(r.propertyTaxYearlyTxt)}</td>
+      <td style="text-align:left">${fmtMoney(r.ownershipExpensesTxt)}</td>
+      <td style="text-align:left">${fmtMoney(r.futurePropertyValue)}</td>
+      <td style="text-align:left">${fmtMoney(r.ownershipNetWorth)}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+let chartInstance = null;
+function renderResultsChartAndTable(rentRows, ownRows, neitherRows, years){
+  const labels = rentRows.map(r=>String(r.year));
+  const rentData = rentRows.map(r=>Math.round(Number(r.rentNetWorthTxt)));
+  const ownData = ownRows.map(r=>Math.round(Number(r.ownershipNetWorth)));
+  const neitherData = neitherRows.map(r=>Math.round(Number(r.neitherNetWorth)));
+
+  const ctx = document.getElementById('networthChart').getContext('2d');
+  if(chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {label:'Rent', data: rentData, borderColor:'red', fill:false, tension:0.2},
+        {label:'Own', data: ownData, borderColor:'blue', fill:false, tension:0.2},
+        {label:'Neither', data: neitherData, borderColor:'green', fill:false, tension:0.2}
+      ]
+    },
+    options: {
+      responsive:true,
+      maintainAspectRatio:false,
+      scales: {
+        x: {
+          title:{display:true,text:'Investment duration (years)'},
+          ticks: {autoSkip:false},
+          grid: {drawTicks:true, color: function(context){ return (context.tick.value % 5===0)? '#ddd':'#f8f8f8'; }}
+        },
+        y: {
+          beginAtZero:true,
+          title:{display:true,text:'Net Worth ($)'},
+          grid: {
+            color: function(context){
+              const val = context.tick.value;
+              if(val % 1000000 === 0) return '#ddd';
+              return '#f8f8f8';
+            }
+          }
+        }
+      },
+      plugins:{
+        legend:{position:'top'}
+      }
+    }
+  });
+
+  // Table below chart
+  const wrap = document.getElementById('resultsTableWrap');
+  let html = '<h3>Yearly Net Worth Table</h3>';
+  html += '<table><thead><tr><th>Year</th><th>Renter Net Worth</th><th>Owner Net Worth</th><th>Neither Net Worth</th></tr></thead><tbody>';
+  for(let i=0;i<labels.length;i++){
+    html += `<tr><td style="text-align:left">${labels[i]}</td><td style="text-align:left">${fmtMoney(rentData[i])}</td><td style="text-align:left">${fmtMoney(ownData[i])}</td><td style="text-align:left">${fmtMoney(neitherData[i])}</td></tr>`;
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+// Initial run
+calculateAndRender();
+</script>
+</body>
+</html>
+
