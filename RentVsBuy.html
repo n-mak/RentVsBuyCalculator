@@ -179,7 +179,7 @@
         <input type="number" id="yearlyPropertyTax" value="7500" step="1">
       </div>
       <div class="field">
-        <label>Estimated yearly property maintenance</label>
+        <label>Estimated yearly property maintenance<span class="info" title="Increases yearly by inflation rate.">ⓘ</span></label>
         <div class="controls"><input type="range" id="yearlyMaintenance" min="0" max="10" value="1" step="0.1"><div class="small" id="yearlyMaintenanceVal">1.0%</div></div>
       </div>
       <div class="field">
@@ -190,7 +190,20 @@
         <!-- empty for alignment -->
       </div>
     </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Smith Maneuver</label>
+        <div class="controls">
+          <input type="checkbox" id="smithToggle">
+          <span class="small">Enable Smith maneuver</span>
+        </div>
+      </div>
+    </div>
+    
+
     <div class="footer"><button id="applyOwnership">Apply</button></div>
+
 
     <div id="ownershipTableWrap"></div>
   </div>
@@ -311,6 +324,8 @@ const yearlyOwnerInsuranceEl = document.getElementById('yearlyOwnerInsurance');
 const propertyTaxEl = document.getElementById('yearlyPropertyTax');
 const appreciationEl = document.getElementById('appreciation');
 const appreciationVal = document.getElementById('appreciationVal');
+// Smith maneuver toggle
+const smithToggleEl = document.getElementById('smithToggle');
 
 // Landlord Elements
 const yearlyLandlordInsuranceEl = document.getElementById('yearlyLandlordInsurance');
@@ -457,7 +472,7 @@ function calculateAndRender(){
     const presentHomeEquity = futurePropertyValue - outstandingMortgage;
 
     // Maintenance and tax grow by appreciation rate each year
-    const maintenanceYearly = maintenance * Math.pow(1+appreciation, y-1);
+    const maintenanceYearly = maintenance * Math.pow(1+inflation, y-1);
     const propertyTaxYearly = propertyTax * Math.pow(1+appreciation, y-1);
 
     // Total expenses for renter, owner, landlord
@@ -576,7 +591,8 @@ function renderRentalTable(rows){
 
 function renderOwnershipTable(rows){
   const wrap = document.getElementById('ownershipTableWrap');
-  let html = '<h3>Ownership Yearly Breakdown</h3>';
+  const smithEnabled = document.getElementById('smithToggle') && document.getElementById('smithToggle').checked;
+  let html = '<h3>Ownership Yearly Breakdown' + (smithEnabled ? ' <span class="small">(Smith maneuver enabled)</span>' : '') + '</h3>';
       html += '<table><thead><tr>';
       html += '<th>Year</th>';
       html += '<th>Utilities</th>';
