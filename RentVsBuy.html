@@ -36,8 +36,8 @@
     <button class="tab-btn" data-tab="rental">Renter</button>
     <button class="tab-btn" data-tab="ownership">Owner</button>
     <button class="tab-btn" data-tab="landlord">Landlord</button>
-    <button class="tab-btn" data-tab="networthAnalysis">Net Worth Analysis</button>
-    <button class="tab-btn" data-tab="tax">Tax Analysis</button>
+    <button class="tab-btn" data-tab="untaxedNetworth">Untaxed Net Worth</button>
+    <button class="tab-btn" data-tab="tax">Taxed Net Worth</button>
   </div>
 
   <div id="general" class="panel tab-panel active">
@@ -82,13 +82,6 @@
         </div>
       </div>
     </div>
-
-<!--<div class="row">
-      <div class="field">
-        <label>First Time Home Buyer</label>
-        <div><input type="checkbox" id="firstTime"> <span class="small">Check if applicable</span></div>
-      </div>
-    </div>-->
 
     <div class="footer">
       <button id="applyGeneral">Apply</button>
@@ -193,14 +186,25 @@
 
     <div class="row">
       <div class="field">
-        <label>Smith Maneuver</label>
-        <div class="controls">
-          <input type="checkbox" id="smithToggle">
-          <span class="small">Enable Smith maneuver</span>
+        <label>Smith Maneuver<span class="info" title="Excercised after reaching 35% home equity">ⓘ</span></label>
+        <div class="controls"><input type="checkbox" id="smithToggle"><span class="small">Enable</span>
         </div>
       </div>
+      <div class="field">
+        <label>HELOC rate</label>
+        <div class="controls"><input type="range" id="HELOCRate" min="0" max="20" step="0.01" value="6"><div class="small" id="HELOCRateVal">6%</div></div>
+      </div>
+      <div class="field">
+        <label>First Time Home Buyer</label>
+        <div><input type="checkbox" id="firstTime"> <span class="small">Check if applicable</span></div>
+      </div>
+      <div class="field">
+        <!-- empty for alignment -->
+      </div>
+      <div class="field">
+        <!-- empty for alignment -->
+      </div>
     </div>
-    
 
     <div class="footer"><button id="applyOwnership">Apply</button></div>
 
@@ -233,22 +237,30 @@
     <div id="landlordTableWrap"></div>
   </div>
 
-  <div id="networthAnalysis" class="panel tab-panel" style="display:none">
+  <div id="untaxedNetworth" class="panel tab-panel" style="display:none">
     <div class="chart-wrap">
-      <canvas id="networthChart"></canvas>
+      <canvas id="untaxedNetworthChart"></canvas>
     </div>
     
-    <div id="networthAnalysisTableWrap"></div>
+    <div id="untaxedNetworthTableWrap"></div>
   </div>
 
   <div id="tax" class="panel tab-panel" style="display:none">
+    <div class="chart-wrap">
+      <canvas id="taxedNetworthChart"></canvas>
+    </div>
+
+    <div id="taxedNetworthTableWrap"></div>
+
     <div class="row">
       <div class="field">
         <label>Withdrawal period (years)<span class="info" title="How long your investment will last before it is used up assuming an inflation adjusted fixed income">ⓘ</span></label>
-        <div class="controls">
-          <input type="range" id="inflation" min="0" max="60" value="30" step="1" >
-          <div class="small" id="inflationVal">30</div>
+        <div class="controls"><input type="range" id="withdrawalPeriod" min="0" max="60" value="30" step="1" ><div class="small" id="withdrawalPeriodVal">30 years</div>
         </div>
+      </div>
+      <div class="field">
+        <label>Estimated effective capital gains tax rate</label>
+        <div class="controls"><input type="range" id="capGainsTax" min="0" max="50" value="26.76" step="0.01"><div class="small" id="capGainsTaxVal">26.76%</div></div>
       </div>
     </div>
 
@@ -280,6 +292,7 @@
       <p>This section will provide a detailed tax analysis each scenario.</p>
     </div>
   </div>
+
 
 <script>
 // Tab handling
@@ -324,8 +337,9 @@ const yearlyOwnerInsuranceEl = document.getElementById('yearlyOwnerInsurance');
 const propertyTaxEl = document.getElementById('yearlyPropertyTax');
 const appreciationEl = document.getElementById('appreciation');
 const appreciationVal = document.getElementById('appreciationVal');
-// Smith maneuver toggle
 const smithToggleEl = document.getElementById('smithToggle');
+const HELOCRateEl = document.getElementById('HELOCRate');
+const HELOCRateVal = document.getElementById('HELOCRateVal');
 
 // Landlord Elements
 const yearlyLandlordInsuranceEl = document.getElementById('yearlyLandlordInsurance');
@@ -333,6 +347,12 @@ const vacancyRateEl = document.getElementById('vacancyRate');
 const vacancyRateVal = document.getElementById('vacancyRateVal');
 const incomeTaxEl = document.getElementById('incomeTax');
 const incomeTaxVal = document.getElementById('incomeTaxVal');
+
+// Tax Elements
+const withdrawalPeriodEl = document.getElementById('withdrawalPeriod');
+const widthdrawalPeriodVal = document.getElementById('withdrawalPeriodVal');
+const capGainsTaxEl = document.getElementById('capGainsTax');
+const capGainsTaxVal = document.getElementById('capGainsTaxVal');
 
 // Formatting helper: round to nearest dollar and add commas
 function fmtMoney(x){ return '$' + Math.round(Number(x || 0)).toLocaleString(); }
@@ -349,6 +369,9 @@ yearlyMaintenanceEl.addEventListener('input', ()=>{yearlyMaintenanceVal.textCont
 appreciationEl.addEventListener('input', ()=>{appreciationVal.textContent = appreciationEl.value + '%';});
 vacancyRateEl.addEventListener('input', ()=>{vacancyRateVal.textContent = vacancyRateEl.value + '%';});
 incomeTaxEl.addEventListener('input', ()=>{incomeTaxVal.textContent = incomeTaxEl.value + '%';});
+HELOCRateEl.addEventListener('input', ()=>{HELOCRateVal.textContent = HELOCRateEl.value + '%';});
+withdrawalPeriodEl.addEventListener('input', ()=>{widthdrawalPeriodVal.textContent = withdrawalPeriodEl.value + ' years';});
+capGainsTaxEl.addEventListener('input', ()=>{capGainsTaxVal.textContent = capGainsTaxEl.value + '%';});
 
 function updateMonthlyMortgageDisplay(){
   const price = Number(purchasePriceEl.value) || 0;
@@ -393,6 +416,7 @@ function calculateAndRender(){
   const landTransferAmount = purchasePrice * landTransferPct;
   const otherClosing = Number(otherClosingEl.value) || 0;
   const mortgageRate = Number(mortgageRateEl.value)/100 || 0.04;
+  const HELOCRate = Number(HELOCRateEl.value)/100 || 0.06;
   const mortgageDuration = Number(mortgageDurationEl.value) || 30;
   const yearlyOwnerInsurance = Number(yearlyOwnerInsuranceEl.value)||0;
   const monthlyMortgage = (()=>{
@@ -402,17 +426,23 @@ function calculateAndRender(){
     const r = mortgageRate/12;
     return principal * (r/(1-Math.pow(1+r,-months)));
   })();
-  const yearlyMaintenanceStart = purchasePrice * 0.01* Number(yearlyMaintenanceEl.value);
+
   const propertyTaxStart = Number(propertyTaxEl.value) || 7500;
   const appreciation = Number(appreciationEl.value)/100 || 0.03;
 
+  const withdrawPeriod = Number(withdrawalPeriodEl.value) || 30;
+  const capitalGainsTax = Number(capGainsTaxEl.value)/100 || 0.2676;
+
   monthlyMortgageDisplay.textContent = fmtMoney(monthlyMortgage);
 
-  // Initial net worth (as instructed)
-  const initialNetWorth = downpayment + landTransferAmount + otherClosing;
+  // Initial net worth
+  const initialRentNetWorth = downpayment + landTransferAmount + otherClosing;
+  const initialOwnerNetWorth = downpayment;
+  const initialLandlordNetWorth = downpayment;
+  const initialNeitherNetWorth = downpayment + landTransferAmount + otherClosing;
 
   const years = mortgageDuration;
-  // Arrays to store networthAnalysis
+  // Arrays to store untaxedNetworth
   const rentRows = [];
   const ownRows = [];
   const landlordRows = [];
@@ -420,28 +450,65 @@ function calculateAndRender(){
 
   // Starting values
   let rentCash = 0; // cash saved when renting is cheaper
+  let totalRentPaid = 0; // total rent paid over years
   let ownCash = 0;  // cash saved when owning is cheaper
   let landlordCash = 0;  // cash saved when landlord is cheaper
   let ownCashAccum = 0; // accumulated cash from owning being cheaper
   let landlordCashAccum = 0; // accumulated cash from landlord being cheaper
-  let rentNetWorth = initialNetWorth // initial nest egg for renter and neither
+  let rentNetWorth = initialRentNetWorth // initial nest egg for renter and neither
+  let ownerNetWorth = initialOwnerNetWorth; // initial nest egg for owner
+  let landlordNetWorth = initialLandlordNetWorth; // initial nest egg for landlord
+  let neitherNetWorth = initialNeitherNetWorth; // initial nest egg for neither
+  let HELOCBalance = 0; // initial HELOC size
+  let HELOCInterest = 0; // initial HELOC interest payment
   let outstandingMortgage = Math.max(0, purchasePrice - downpayment);
   let homeEquity = downpayment; // initial home equity
   let futurePropertyValue = purchasePrice;
+  let futureHomeEquity = downpayment;
   let propertyTax = propertyTaxStart;
   
-  // Utilities initial
   let utilities = yearlyHydro + yearlyHeat + yearlyWater + yearlyWaste;
-  let maintenance = yearlyMaintenanceStart;
+  let maintenance = purchasePrice * 0.01* Number(yearlyMaintenanceEl.value);
   
   // For neither
-  let neitherCash = initialNetWorth;
+  let neitherCash = initialRentNetWorth;
 
   // Year 0 entries
-  rentRows.push({year:0, utilitiesPaid:0, rentPaid:0, rentCash:0, rentNetWorthTxt: rentNetWorth});
-  ownRows.push({year:0, utilitiesPaid:0, maintenanceYearlyTxt:0, yearlyOwnerInsuranceTxt:0, interestPaid:0, ownershipExpensesTxt:0, ownerAccumulatedCash: ownCashAccum, futurePropertyValue: futurePropertyValue, ownershipNetWorth: homeEquity});
-  landlordRows.push({year:0, maintenanceYearlyTxt:0, yearlyLandlordInsuranceTxt:0, principalPaid:0, interestPaid:0, landlordExpensesTxt:0, landlordDeductibleExpensesTxt:0, rentalIncome:0, landlordCashAccumTxt: landlordCashAccum, futurePropertyValue: futurePropertyValue, landlordNetWorth: homeEquity});
-  neitherRows.push({year:0, neitherNetWorth: neitherCash});
+  rentRows.push({ year:0,
+                  utilitiesPaid:0, 
+                  rentPaid:0, 
+                  rentCash:0, 
+                  rentNetWorthTxt: rentNetWorth,
+                  rentTaxed: rentNetWorth});
+  ownRows.push({  year:0, 
+                  utilitiesPaid:0, 
+                  maintenanceYearlyTxt:0, 
+                  yearlyOwnerInsuranceTxt:0, 
+                  propertyTaxYearlyTxt:0,
+                  principalPaid:0,
+                  interestPaid:0, 
+                  HELOCInterestTxt:0, 
+                  ownershipExpensesTxt:0, 
+                  ownerAccumulatedCash: ownCashAccum, 
+                  futurePropertyValue: futurePropertyValue, 
+                  HELOCBalanceTxt: HELOCBalance, 
+                  ownerNetWorth: ownerNetWorth,
+                  ownerTaxed: ownerNetWorth*  0.95}); // assuming 5% sales commission
+  landlordRows.push({year:0, 
+                  maintenanceYearlyTxt:0, 
+                  yearlyLandlordInsuranceTxt:0, 
+                  principalPaid:0, 
+                  interestPaid:0, 
+                  landlordExpensesTxt:0, 
+                  landlordDeductibleExpensesTxt:0, 
+                  rentalIncome:0, 
+                  landlordCashAccumTxt: landlordCashAccum, 
+                  futurePropertyValue: futurePropertyValue, 
+                  landlordNetWorth: landlordNetWorth,
+                  landlordTaxed: landlordNetWorth*0.95}); // assuming 5% sales commission
+  neitherRows.push({year:0,
+                  neitherNetWorth: neitherNetWorth,
+                  neitherTaxed: neitherNetWorth});
 
   // Simulation year by year
   for(let y=1;y<=years;y++){
@@ -454,6 +521,16 @@ function calculateAndRender(){
 
     // Ownership: property value grows
     futurePropertyValue = futurePropertyValue * (1 + appreciation);
+
+    // Ownership: compute Smith maneuver HELOC room and interest if applicable
+    if (smithToggleEl.checked && (futureHomeEquity / futurePropertyValue) >= 0.35){
+      // Smith maneuver excercised
+      HELOCBalance = futureHomeEquity * 0.65; // max HELOC is 65% of owned equity
+      HELOCInterest = HELOCBalance * HELOCRate; // annual interest on HELOC
+    } else {
+      HELOCInterest = 0;
+      HELOCBalance = 0;
+    }
 
     // Mortgage: compute annual principal and interest across 12 months
     let annualPrincipal = 0;
@@ -469,7 +546,7 @@ function calculateAndRender(){
     }
 
     homeEquity += annualPrincipal;
-    const presentHomeEquity = futurePropertyValue - outstandingMortgage;
+    futureHomeEquity = futurePropertyValue - outstandingMortgage;
 
     // Maintenance and tax grow by appreciation rate each year
     const maintenanceYearly = maintenance * Math.pow(1+inflation, y-1);
@@ -499,6 +576,15 @@ function calculateAndRender(){
       landlordCash = 0;
     }
 
+    
+
+    // Renter net worth grows by cash interest and cash saved vs owning
+    rentNetWorth = rentNetWorth * (1 + cashInterest) + rentCash;
+    
+    ownCashAccum = ownCashAccum * (1 + cashInterest) + ownCash; // grow owner Cash by interest
+    // Ownership net worth is futureHomeEquity + ownCashAccum
+    ownerNetWorth = futureHomeEquity + ownCashAccum;
+
     // add rental income to landlordCash
     landlordIncome = rentYearly * (1 - (Number(vacancyRateEl.value)/100));
     // Calculate tax landlord if income exceeds deductible expenses
@@ -507,40 +593,47 @@ function calculateAndRender(){
       const taxOwed = taxableIncome * (incomeTaxEl.value/100);
     } else {
       taxOwed = 0;
-    }    
-
-    // Renter net worth grows by cash interest and cash saved vs owning
-    rentNetWorth = rentNetWorth * (1 + cashInterest) + rentCash;
-    
-    ownCashAccum = ownCashAccum * (1 + cashInterest)+ ownCash; // grow owner Cash by interest
-    // Ownership net worth is presentHomeEquity + ownCashAccum
-    const ownershipNetWorth = presentHomeEquity + ownCashAccum;
-
-    landlordCashAccum = landlordCashAccum * (1 + cashInterest) + landlordCash + landlordIncome - taxOwed; // grow landlord cash by interest
-    // Ownership net worth is presentHomeEquity + landlordCashAccum
-    const landlordNetWorth = presentHomeEquity + landlordCashAccum;
+    } 
+    totalRentPaid += landlordIncome;
+    // grow landlord cash by interest, add saved cash, and add rental income minus tax owed
+    landlordCashAccum = landlordCashAccum * (1 + cashInterest) + landlordCash + landlordIncome - taxOwed; 
+    // Landlord net worth is futureHomeEquity + landlordCashAccum
+    landlordNetWorth = futureHomeEquity + landlordCashAccum;
 
     // Neither: add the greater of rental or ownership expenses to neither cash, then grow by interest
-    neitherCash = neitherCash * (1 + cashInterest) + Math.max(rentalExpenses, ownershipExpenses);
+    neitherCash = neitherCash * (1 + cashInterest) + Math.max(rentalExpenses, ownershipExpenses, landlordExpenses);
+    neitherNetWorth = neitherCash;
+    propertyProfit = futurePropertyValue * 0.95 - purchasePrice;
+    
+    // Taxed net worth calculations
+    rentTaxed = ((rentNetWorth-initialRentNetWorth) * ( 1-capitalGainsTax))+initialRentNetWorth;
+    ownerTaxed = ownerNetWorth * 0.95; // assuming 5% sales commission
+    const landlordTax = ((futurePropertyValue * 0.95 - downpayment - outstandingMortgage + landlordCashAccum - totalRentPaid) * (capitalGainsTax)); // assuming 5% sales commission
+    landlordTaxed = landlordNetWorth - landlordTax;
+    neitherTaxed = ((neitherNetWorth-initialNeitherNetWorth) * (1-capitalGainsTax)) + initialNeitherNetWorth;
 
     // Save rows
     rentRows.push({ year:y, 
                     rentPaid: rentYearly, 
                     rentalOtherExpenses: utilitiesYearly + RenterInsuranceYearly, 
                     rentCash: rentCash, 
-                    rentNetWorthTxt: rentNetWorth});
+                    rentNetWorthTxt: rentNetWorth,
+                    rentTaxed: rentTaxed});
     ownRows.push({  year:y,  
                     utilitiesPaid: utilitiesYearly, 
                     maintenanceYearlyTxt: maintenanceYearly, 
                     yearlyOwnerInsuranceTxt: ownerInsuranceYearly,
                     principalPaid: annualPrincipal, 
                     interestPaid: annualInterest, 
+                    HELOCInterestTxt: HELOCInterest,
                     propertyTaxYearlyTxt: propertyTaxYearly, 
                     ownershipExpensesTxt: ownershipExpenses,
                     ownerCash: ownCash,
                     ownerAccumulatedCash: ownCashAccum, 
+                    HELOCBalanceTxt: HELOCBalance,
                     futurePropertyValue: futurePropertyValue, 
-                    ownershipNetWorth: ownershipNetWorth});
+                    ownerNetWorth: ownerNetWorth,
+                    ownerTaxed: ownerTaxed}); // assuming 5% sales commission
     landlordRows.push({ year:y,
                         maintenanceYearlyTxt: maintenanceYearly,
                         yearlyLandlordInsuranceTxt: landlordInsuranceYearly,
@@ -553,15 +646,18 @@ function calculateAndRender(){
                         landlordCash: landlordCash,
                         landlordCashAccumTxt: landlordCashAccum,
                         futurePropertyValue: futurePropertyValue,
-                        landlordNetWorth: landlordNetWorth});
+                        landlordNetWorth: landlordNetWorth,
+                        landlordTaxed: landlordTaxed});
     neitherRows.push({  year:y, 
-                        neitherNetWorth: neitherCash});
+                        neitherNetWorth: neitherNetWorth,
+                        neitherTaxed: neitherTaxed});
   }
 
   renderRentalTable(rentRows);
   renderOwnershipTable(ownRows);
   renderLandlordTable(landlordRows);
-  renderNetWorthAnalysisChartAndTable(rentRows, ownRows, landlordRows, neitherRows, years);
+  renderUntaxedNetworthChartAndTable(rentRows, ownRows, landlordRows, neitherRows, years);
+  renderTaxedNetworthChartAndTable(rentRows, ownRows, landlordRows, neitherRows, years);
 }
 
 function renderRentalTable(rows){
@@ -600,10 +696,12 @@ function renderOwnershipTable(rows){
       html += '<th>Insurance</th>';
       html += '<th>Property Tax</th>';
       html += '<th>Principal</th>';
-      html += '<th>Interest</th>';
+      html += '<th>Mortgage Interest</th>';
+      html += '<th>HELOC Interest</th>';
       html += '<th>Total Expenses</th>';
       html += '<th>Cash Saved vs Other Scenarios</th>';
       html += '<th>Future Property Value</th>';
+      html += '<th>HELOC Balance</th>';
       html += '<th>Owner Net Worth</th>';
       html += '</tr></thead><tbody>';
 
@@ -617,10 +715,12 @@ function renderOwnershipTable(rows){
       <td style="text-align:left">${fmtMoney(r.propertyTaxYearlyTxt)}</td>
       <td style="text-align:left">${fmtMoney(r.principalPaid)}</td>
       <td style="text-align:left">${fmtMoney(r.interestPaid)}</td>
+      <td style="text-align:left">${fmtMoney(r.HELOCInterestTxt)}</td>
       <td style="text-align:left">${fmtMoney(r.ownershipExpensesTxt)}</td>
       <td style="text-align:left">${fmtMoney(r.ownerCash)}</td>
       <td style="text-align:left">${fmtMoney(r.futurePropertyValue)}</td>
-      <td style="text-align:left">${fmtMoney(r.ownershipNetWorth)}</td>
+      <td style="text-align:left">${fmtMoney(r.HELOCBalanceTxt)}</td>
+      <td style="text-align:left">${fmtMoney(r.ownerNetWorth)}</td>
     </tr>`;
   });
   html += '</tbody></table>';
@@ -669,24 +769,25 @@ function renderLandlordTable(rows){
 }
 
 let chartInstance = null;
-function renderNetWorthAnalysisChartAndTable(rentRows, ownRows, landlordRows, neitherRows, years){
+function renderUntaxedNetworthChartAndTable(rentRows, ownRows, landlordRows, neitherRows, years){
   const labels = rentRows.map(r=>String(r.year));
-  const rentData = rentRows.map(r=>Math.round(Number(r.rentNetWorthTxt)));
-  const ownData = ownRows.map(r=>Math.round(Number(r.ownershipNetWorth)));
-  const landlordData = landlordRows.map(r=>Math.round(Number(r.landlordNetWorth)));
-  const neitherData = neitherRows.map(r=>Math.round(Number(r.neitherNetWorth)));
+  const rentUntaxed = rentRows.map(r=>Math.round(Number(r.rentNetWorthTxt)));
+  const ownUntaxed = ownRows.map(r=>Math.round(Number(r.ownerNetWorth)));
+  const landlordUntaxed = landlordRows.map(r=>Math.round(Number(r.landlordNetWorth)));
+  const neitherUntaxed = neitherRows.map(r=>Math.round(Number(r.neitherNetWorth)));
 
-  const ctx = document.getElementById('networthChart').getContext('2d');
+  // chart
+  const ctx = document.getElementById('untaxedNetworthChart').getContext('2d');
   if(chartInstance) chartInstance.destroy();
   chartInstance = new Chart(ctx, {
     type: 'line',
     data: {
       labels: labels,
       datasets: [
-        {label:'Rent', data: rentData, borderColor:'red', fill:false, tension:0.2},
-        {label:'Own', data: ownData, borderColor:'blue', fill:false, tension:0.2},
-        {label:'Landlord', data: landlordData, borderColor:'Orange', fill:false, tension:0.2},
-        {label:'Neither', data: neitherData, borderColor:'green', fill:false, tension:0.2}
+        {label:'Rent', data: rentUntaxed, borderColor:'red', fill:false, tension:0.2},
+        {label:'Own', data: ownUntaxed, borderColor:'blue', fill:false, tension:0.2},
+        {label:'Landlord', data: landlordUntaxed, borderColor:'Orange', fill:false, tension:0.2},
+        {label:'Neither', data: neitherUntaxed, borderColor:'green', fill:false, tension:0.2}
       ]
     },
     options: {
@@ -700,7 +801,7 @@ function renderNetWorthAnalysisChartAndTable(rentRows, ownRows, landlordRows, ne
         },
         y: {
           beginAtZero:true,
-          title:{display:true,text:'Net Worth ($)'},
+          title:{display:true,text:'Untaxed Net Worth ($)'},
           grid: {
             color: function(context){
               const val = context.tick.value;
@@ -717,15 +818,79 @@ function renderNetWorthAnalysisChartAndTable(rentRows, ownRows, landlordRows, ne
   });
 
   // Table below chart
-  const wrap = document.getElementById('networthAnalysisTableWrap');
-  let html = '<h3>Yearly Net Worth Table</h3>';
+  const wrap = document.getElementById('untaxedNetworthTableWrap');
+  let html = '<h3>Untaxed Net Worth after year:</h3>';
   html += '<table><thead><tr><th>Year</th><th>Renter Net Worth</th><th>Owner Net Worth</th><th>Landlord Net Worth</th><th>Neither Net Worth</th></tr></thead><tbody>';
   for(let i=0;i<labels.length;i++){
     html += `<tr><td style="text-align:left">${labels[i]}</td>`;
-    html += `<td style="text-align:left">${fmtMoney(rentData[i])}</td>`;
-    html += `<td style="text-align:left">${fmtMoney(ownData[i])}</td>`;
-    html += `<td style="text-align:left">${fmtMoney(landlordData[i])}</td>`;
-    html += `<td style="text-align:left">${fmtMoney(neitherData[i])}</td></tr>`;
+    html += `<td style="text-align:left">${fmtMoney(rentUntaxed[i])}</td>`;
+    html += `<td style="text-align:left">${fmtMoney(ownUntaxed[i])}</td>`;
+    html += `<td style="text-align:left">${fmtMoney(landlordUntaxed[i])}</td>`;
+    html += `<td style="text-align:left">${fmtMoney(neitherUntaxed[i])}</td></tr>`;
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+let chartInstance2 = null;
+function renderTaxedNetworthChartAndTable(rentRows, ownRows, landlordRows, neitherRows, years){
+  const labels = rentRows.map(r=>String(r.year));
+  const rentTaxed = rentRows.map(r=>Math.round(Number(r.rentTaxed)));
+  const ownTaxed = ownRows.map(r=>Math.round(Number(r.ownerTaxed)));
+  const landlordTaxed = landlordRows.map(r=>Math.round(Number(r.landlordTaxed)));
+  const neitherTaxed = neitherRows.map(r=>Math.round(Number(r.neitherTaxed)));
+
+  // chart
+  const ctx = document.getElementById('taxedNetworthChart').getContext('2d');
+  if(chartInstance2) chartInstance2.destroy();
+  chartInstance2 = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        {label:'Rent', data: rentTaxed, borderColor:'red', fill:false, tension:0.2},
+        {label:'Own', data: ownTaxed, borderColor:'blue', fill:false, tension:0.2},
+        {label:'Landlord', data: landlordTaxed, borderColor:'Orange', fill:false, tension:0.2},
+        {label:'Neither', data: neitherTaxed, borderColor:'green', fill:false, tension:0.2}
+      ]
+    },
+    options: {
+      responsive:true,
+      maintainAspectRatio:false,
+      scales: {
+        x: {
+          title:{display:true,text:'Investment duration (years)'},
+          ticks: {autoSkip:false},
+          grid: {drawTicks:true, color: function(context){ return (context.tick.value % 5===0)? '#ddd':'#f8f8f8'; }}
+        },
+        y: {
+          beginAtZero:true,
+          title:{display:true,text:'Untaxed Net Worth ($)'},
+          grid: {
+            color: function(context){
+              const val = context.tick.value;
+              if(val % 1000000 === 0) return '#ddd';
+              return '#f8f8f8';
+            }
+          }
+        }
+      },
+      plugins:{
+        legend:{position:'top'}
+      }
+    }
+  });
+
+  // Table below chart
+  const wrap = document.getElementById('taxedNetworthTableWrap');
+  let html = '<h3>Taxed Net Worth after year:</h3>';
+  html += '<table><thead><tr><th>Year</th><th>Renter Net Worth</th><th>Owner Net Worth</th><th>Landlord Net Worth</th><th>Neither Net Worth</th></tr></thead><tbody>';
+  for(let i=0;i<labels.length;i++){
+    html += `<tr><td style="text-align:left">${labels[i]}</td>`;
+    html += `<td style="text-align:left">${fmtMoney(rentTaxed[i])}</td>`;
+    html += `<td style="text-align:left">${fmtMoney(ownTaxed[i])}</td>`;
+    html += `<td style="text-align:left">${fmtMoney(landlordTaxed[i])}</td>`;
+    html += `<td style="text-align:left">${fmtMoney(neitherTaxed[i])}</td></tr>`;
   }
   html += '</tbody></table>';
   wrap.innerHTML = html;
@@ -736,4 +901,3 @@ calculateAndRender();
 </script>
 </body>
 </html>
-
